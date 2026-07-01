@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Climbing Calisthenics 5x5</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            950: '#0b0f19',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Touch target improvements */
+        .tap-target {
+            touch-action: manipulation;
+        }
+        /* Custom scrollbar for SQL query outputs */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col selection:bg-emerald-500 selection:text-slate-900">
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <svg class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                    Calisthenics 5x5
+                </h1>
+            </div>
+            <!-- Database Status -->
+            <div id="db-status-badge" class="flex items-center space-x-2 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
+                <span class="relative flex h-2 w-2">
+                    <span id="status-pulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span id="status-dot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                </span>
+                <span id="status-text" class="text-xs font-semibold text-slate-300 tracking-wide">DuckDB Init...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Rest Timer Overlay Banner -->
+    <div id="rest-timer" class="hidden bg-emerald-950 border-b border-emerald-800 text-emerald-200 px-4 py-2.5 sticky top-[53px] z-30 transition-all duration-300">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <svg class="w-5 h-5 text-emerald-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-sm font-medium tracking-wide">RESTING: <span id="timer-countdown" class="font-bold text-base text-white">02:00</span></span>
+            </div>
+            <div class="flex space-x-2">
+                <button onclick="adjustTimer(-30)" class="bg-emerald-900 hover:bg-emerald-800 active:scale-95 text-emerald-200 text-xs px-2 py-1 rounded border border-emerald-700 transition font-mono">-30s</button>
+                <button onclick="adjustTimer(30)" class="bg-emerald-900 hover:bg-emerald-800 active:scale-95 text-emerald-200 text-xs px-2 py-1 rounded border border-emerald-700 transition font-mono">+30s</button>
+                <button onclick="dismissTimer()" class="bg-emerald-800 hover:bg-emerald-700 text-white text-xs px-2 py-1 rounded font-semibold">Skip</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-grow max-w-md w-full mx-auto px-4 py-6 pb-24">
+        
+        <!-- Active Tab Panels -->
+        
+        <!-- Tab 1: Today's Workout -->
+        <section id="panel-workout" class="space-y-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-bold">Today's Session</h2>
+                    <p class="text-xs text-slate-400">Targeting 5x5. Tap circles to log reps (5 → 0).</p>
+                </div>
+                <button id="btn-history-quick" onclick="switchTab('history')" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">View Logs</button>
+            </div>
+
+            <!-- Exercises List -->
+            <div class="space-y-4">
+                
+                <!-- Exercise 1 -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-xl">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs font-bold text-emerald-400 uppercase tracking-widest">Exercise 1</span>
+                            <h3 class="font-bold text-base text-white">Pseudo-Planche Pushups</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Pushing & antagonist shoulder stabilizer</p>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs font-semibold text-slate-400">Progression / Lean</span>
+                            <input type="text" id="ex1-modifier" value="2cm forward lean" onchange="saveProgressionModifiers()" class="mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs text-right text-emerald-300 font-mono w-32 focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    
+                    <!-- 5x5 Circle Targets -->
+                    <div class="flex justify-between items-center py-2 mt-4 px-1">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sets</span>
+                        <div class="flex space-x-2.5">
+                            <button onclick="toggleSet(1, 0)" id="set-1-0" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S1</button>
+                            <button onclick="toggleSet(1, 1)" id="set-1-1" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S2</button>
+                            <button onclick="toggleSet(1, 2)" id="set-1-2" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S3</button>
+                            <button onclick="toggleSet(1, 3)" id="set-1-3" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S4</button>
+                            <button onclick="toggleSet(1, 4)" id="set-1-4" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S5</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Exercise 2 -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-xl">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs font-bold text-emerald-400 uppercase tracking-widest">Exercise 2</span>
+                            <h3 class="font-bold text-base text-white">Inverted Rows</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Horizontal pulling & hip retention</p>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs font-semibold text-slate-400">Angle / Bar Height</span>
+                            <input type="text" id="ex2-modifier" value="Waist height bar" onchange="saveProgressionModifiers()" class="mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs text-right text-emerald-300 font-mono w-32 focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    
+                    <!-- 5x5 Circle Targets -->
+                    <div class="flex justify-between items-center py-2 mt-4 px-1">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sets</span>
+                        <div class="flex space-x-2.5">
+                            <button onclick="toggleSet(2, 0)" id="set-2-0" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S1</button>
+                            <button onclick="toggleSet(2, 1)" id="set-2-1" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S2</button>
+                            <button onclick="toggleSet(2, 2)" id="set-2-2" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S3</button>
+                            <button onclick="toggleSet(2, 3)" id="set-2-3" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S4</button>
+                            <button onclick="toggleSet(2, 4)" id="set-2-4" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S5</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Exercise 3 -->
+                <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-xl">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs font-bold text-emerald-400 uppercase tracking-widest">Exercise 3</span>
+                            <h3 class="font-bold text-base text-white">Hanging Knee/Leg Raises</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Core compression & active hold</p>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs font-semibold text-slate-400">Leg Extension Style</span>
+                            <input type="text" id="ex3-modifier" value="Bent knees + 1s hold" onchange="saveProgressionModifiers()" class="mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs text-right text-emerald-300 font-mono w-32 focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    
+                    <!-- 5x5 Circle Targets -->
+                    <div class="flex justify-between items-center py-2 mt-4 px-1">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sets</span>
+                        <div class="flex space-x-2.5">
+                            <button onclick="toggleSet(3, 0)" id="set-3-0" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S1</button>
+                            <button onclick="toggleSet(3, 1)" id="set-3-1" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S2</button>
+                            <button onclick="toggleSet(3, 2)" id="set-3-2" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S3</button>
+                            <button onclick="toggleSet(3, 3)" id="set-3-3" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S4</button>
+                            <button onclick="toggleSet(3, 4)" id="set-3-4" class="tap-target w-11 h-11 rounded-full border-2 border-slate-700 bg-slate-950 hover:bg-slate-800/50 flex items-center justify-center font-mono font-bold text-base text-slate-400 transition">S5</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Notes & Log Action -->
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Session Notes</label>
+                    <textarea id="session-notes" placeholder="How did it feel? (e.g., Felt light, minor elbow fatigue, outdoor bar slick)" rows="2" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition placeholder:text-slate-600"></textarea>
+                </div>
+                
+                <button onclick="logWorkout()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-slate-950 font-bold py-3.5 px-4 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-base">
+                    <svg class="w-5 h-5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-12 5h12m-9 5h9" />
+                    </svg>
+                    <span>Complete & Log Session</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tab 2: History & Analytics -->
+        <section id="panel-history" class="hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-bold">Training Dashboard</h2>
+                <p class="text-xs text-slate-400">Historical logs materialized from local DuckDB</p>
+            </div>
+
+            <!-- Dashboard Fast Metrics -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                    <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-500">Total Workouts</span>
+                    <span id="stat-total-workouts" class="block text-2xl font-bold text-emerald-400 mt-1">0</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                    <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-500">Total Reps</span>
+                    <span id="stat-total-reps" class="block text-2xl font-bold text-emerald-400 mt-1">0</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                    <span class="block text-[10px] uppercase tracking-wider font-semibold text-slate-500">Avg Reps/Set</span>
+                    <span id="stat-avg-reps" class="block text-2xl font-bold text-emerald-400 mt-1">0.0</span>
+                </div>
+            </div>
+
+            <!-- Live DuckDB Analytical Breakdown -->
+            <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+                <h3 class="font-bold text-sm tracking-wide text-white mb-3 flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                    <span>Volume Analytics (SQL Materialized)</span>
+                </h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                            <tr>
+                                <th class="py-2 px-3">Date</th>
+                                <th class="py-2 px-3 text-right">Push Volume</th>
+                                <th class="py-2 px-3 text-right">Pull Volume</th>
+                                <th class="py-2 px-3 text-right">Core Volume</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbl-analytics-body">
+                            <tr>
+                                <td colspan="4" class="py-4 text-center text-slate-500">No session history logged yet. Complete a workout to see analysis.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Complete History Logs -->
+            <div class="space-y-3">
+                <h3 class="font-bold text-sm uppercase tracking-wider text-slate-400">Session History</h3>
+                <div id="logs-container" class="space-y-3">
+                    <!-- Cards populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 3: Interactive DuckDB Console -->
+        <section id="panel-console" class="hidden space-y-6">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h2 class="text-xl font-bold">DuckDB SQL Console</h2>
+                    <p class="text-xs text-slate-400">Run queries directly against your browser OLAP engine.</p>
+                </div>
+                <button onclick="resetSchema()" class="text-xs text-rose-400 font-semibold border border-rose-950 px-2 py-1 rounded bg-rose-950/20 hover:bg-rose-950/40">Reset DB</button>
+            </div>
+
+            <!-- Schema browser guide -->
+            <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs space-y-2">
+                <span class="font-semibold text-slate-400 uppercase tracking-wider block text-[10px]">Available Tables & Fields</span>
+                <div class="grid grid-cols-2 gap-2 font-mono text-emerald-400 text-[11px]">
+                    <div>
+                        <strong class="text-white">workouts:</strong><br>
+                        id (VARCHAR)<br>
+                        date (VARCHAR)<br>
+                        notes (VARCHAR)
+                    </div>
+                    <div>
+                        <strong class="text-white">workout_logs:</strong><br>
+                        workout_id (VARCHAR)<br>
+                        exercise (VARCHAR)<br>
+                        set_index (INT)<br>
+                        reps (INT)<br>
+                        modifier (VARCHAR)
+                    </div>
+                </div>
+            </div>
+
+            <!-- SQL Input Area -->
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-bold text-slate-400 uppercase">Write SQL Query</label>
+                    <select id="sql-templates" onchange="applyTemplate()" class="bg-slate-900 border border-slate-800 rounded text-xs px-2 py-1 text-slate-300 focus:outline-none focus:border-emerald-500">
+                        <option value="">-- Choose SQL Template --</option>
+                        <option value="volume">Aggregation: Exercise Volume</option>
+                        <option value="avg_reps">Analytics: Average Reps per Set</option>
+                        <option value="raw_logs">Inspect: Raw Logs (Ordered)</option>
+                    </select>
+                </div>
+                
+                <div class="border border-slate-800 rounded-lg overflow-hidden bg-slate-900">
+                    <textarea id="sql-editor" rows="6" class="w-full bg-slate-950 text-emerald-400 font-mono text-xs p-3 focus:outline-none focus:ring-1 focus:ring-emerald-500" placeholder="SELECT * FROM workouts LIMIT 10;"></textarea>
+                    <div class="bg-slate-900 px-3 py-2 border-t border-slate-800 flex justify-between items-center">
+                        <span class="text-[10px] text-slate-500 font-mono">Use CMD/Ctrl + Enter to execute</span>
+                        <button onclick="executeConsoleQuery()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-1.5 rounded text-xs transition">
+                            Run Query
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Query Output Area -->
+            <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-400 uppercase block">Query Results</label>
+                <div id="query-result-box" class="bg-slate-900 border border-slate-800 rounded-lg p-3 min-h-[100px] overflow-auto max-h-[300px]">
+                    <p class="text-slate-500 text-xs font-mono">Execute a query above to view tabular output...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 4: Guide -->
+        <section id="panel-guide" class="hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-bold">Training Guide & Safety</h2>
+                <p class="text-xs text-slate-400">Custom mechanical rules for a 100kg athlete.</p>
+            </div>
+
+            <div class="space-y-4 text-sm text-slate-300">
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-2">
+                    <h3 class="font-bold text-white text-sm flex items-center space-x-2">
+                        <span class="text-rose-500 font-black">⚠️</span>
+                        <span>The 100kg Calisthenics Principle</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        At 100 kg, absolute load on your joints is massive. Moving your leverage angle out by just 1 centimeter radically changes the loading pattern. Protect your elbows (tendinitis) by prioritizing <strong>strict form</strong> over total reps. If you cannot complete 5 sets of 5 reps cleanly, do not force the sets. Back off the angle immediately.
+                    </p>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-3">
+                    <h3 class="font-bold text-white text-sm">Progression Benchmarks</h3>
+                    
+                    <div class="space-y-2.5">
+                        <div class="border-l-2 border-emerald-500 pl-3">
+                            <span class="block text-xs font-bold text-white">Pseudo-Planche Pushups</span>
+                            <span class="text-xs text-slate-400 block mt-0.5">Start with standard lean. Week-on-week, lean forward further, moving hands towards hips. Hold full hollow-body core locking.</span>
+                        </div>
+                        <div class="border-l-2 border-emerald-500 pl-3">
+                            <span class="block text-xs font-bold text-white">Inverted Rows</span>
+                            <span class="text-xs text-slate-400 block mt-0.5">Start with bar at chest height. Walk feet under bar. Progress to waist height, then hip height. Target: flat parallel rows.</span>
+                        </div>
+                        <div class="border-l-2 border-emerald-500 pl-3">
+                            <span class="block text-xs font-bold text-white">Hanging Knee/Leg Raises</span>
+                            <span class="text-xs text-slate-400 block mt-0.5">Start with strict knee raises. Progress to straight legs up to 90 degrees. Avoid any swinging of the torso.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Tab Navigation Menu -->
+    <nav class="fixed bottom-0 left-0 right-0 border-t border-slate-800 bg-slate-900/90 backdrop-blur-md z-40 py-2">
+        <div class="max-w-md mx-auto grid grid-cols-4 gap-1 text-center">
+            
+            <button onclick="switchTab('workout')" id="tab-btn-workout" class="flex flex-col items-center justify-center py-1.5 text-emerald-400 font-semibold transition active:scale-95">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+                <span class="text-[10px] tracking-wide">Workout</span>
+            </button>
+
+            <button onclick="switchTab('history')" id="tab-btn-history" class="flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-slate-300 font-semibold transition active:scale-95">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span class="text-[10px] tracking-wide">Analytics</span>
+            </button>
+
+            <button onclick="switchTab('console')" id="tab-btn-console" class="flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-slate-300 font-semibold transition active:scale-95">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="text-[10px] tracking-wide">SQL Console</span>
+            </button>
+
+            <button onclick="switchTab('guide')" id="tab-btn-guide" class="flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-slate-300 font-semibold transition active:scale-95">
+                <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <span class="text-[10px] tracking-wide">Guide</span>
+            </button>
+
+        </div>
+    </nav>
+
+    <!-- Custom alert/modal popups -->
+    <div id="alert-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center px-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <h4 class="font-bold text-white text-base" id="alert-title">Notification</h4>
+            <p class="text-xs text-slate-400 leading-relaxed" id="alert-message">Alert contents go here.</p>
+            <button onclick="closeAlert()" class="w-full bg-slate-800 hover:bg-slate-700 font-bold py-2 px-4 rounded-lg text-xs tracking-wide text-white transition">
+                Understood
+            </button>
+        </div>
+    </div>
+
+    <!-- DuckDB Setup Script -->
+    <script type="module">
+        import * as duckdb from 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm';
+
+        // Connect global DB instance variables
+        let db = null;
+        let conn = null;
+
+        // Custom logging tracker
+        function updateStatus(text, type = 'amber') {
+            const dot = document.getElementById('status-dot');
+            const pulse = document.getElementById('status-pulse');
+            const textEl = document.getElementById('status-text');
+
+            textEl.innerText = text;
+
+            // Remove previous classes
+            dot.className = "relative inline-flex rounded-full h-2 w-2";
+            pulse.className = "absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping";
+
+            if (type === 'green') {
+                dot.classList.add('bg-emerald-500');
+                pulse.classList.add('bg-emerald-400');
+            } else if (type === 'rose') {
+                dot.classList.add('bg-rose-500');
+                pulse.classList.add('bg-rose-400');
+                pulse.classList.remove('animate-ping');
+            } else {
+                dot.classList.add('bg-amber-500');
+                pulse.classList.add('bg-amber-400');
+            }
+        }
+
+        async function initDuckDB() {
+            try {
+                updateStatus('DuckDB Loading...');
+                const JSDELIVR_BUNDLES = duckdb.getJsDelivrBundles();
+                const bundle = await duckdb.selectBundle(JSDELIVR_BUNDLES);
+
+                const worker_url = URL.createObjectURL(
+                    new Blob([`importScripts("${bundle.mainWorker}");`], {type: 'text/javascript'})
+                );
+
+                const worker = new Worker(worker_url);
+                const logger = new duckdb.ConsoleLogger();
+                db = new duckdb.AsyncDuckDB(logger, worker);
+                await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+                URL.revokeObjectURL(worker_url);
+
+                conn = await db.connect();
+                updateStatus('DuckDB Active', 'green');
+
+                // Expose globally so external scripts/functions can invoke query executes
+                window.__duckdb_conn = conn;
+
+                // Create physical schemas
+                await createSchema();
+
+                // Hydrate LocalStorage records into the DB
+                await hydrateDatabase();
+
+                // Compute fresh metrics
+                await refreshAnalytics();
+
+            } catch (error) {
+                console.error("DuckDB initialization failed: ", error);
+                updateStatus('DuckDB Error', 'rose');
+                showAlert('Database Error', 'DuckDB WebAssembly failing to instantiate in this frame. Falling back to internal engine simulator.');
+                // Fallback implementation in case of frame sandbox/CORS issues
+                setupSimulatorMode();
+            }
+        }
+
+        async function createSchema() {
+            if (!conn) return;
+            await conn.query(`
+                CREATE TABLE IF NOT EXISTS workouts (
+                    id VARCHAR PRIMARY KEY,
+                    date VARCHAR,
+                    notes VARCHAR
+                );
+            `);
+            await conn.query(`
+                CREATE TABLE IF NOT EXISTS workout_logs (
+                    workout_id VARCHAR,
+                    exercise VARCHAR,
+                    set_index INT,
+                    reps INT,
+                    modifier VARCHAR
+                );
+            `);
+        }
+
+        // Setup robust local variables inside global window space
+        window.initDuckDB = initDuckDB;
+        window.createSchema = createSchema;
+
+        // Auto boot on load
+        window.addEventListener('DOMContentLoaded', () => {
+            initDuckDB();
+        });
+    </script>
+
+    <!-- UI Logic and state sync JS engine -->
+    <script>
+        // Track state for active exercises
+        // Format: [S1, S2, S3, S4, S5] where val: -1 (unlogged), 0 to 5 (logged reps)
+        const workoutState = {
+            1: [-1, -1, -1, -1, -1],
+            2: [-1, -1, -1, -1, -1],
+            3: [-1, -1, -1, -1, -1]
+        };
+
+        const EX_NAMES = {
+            1: "Pseudo-Planche Pushups",
+            2: "Inverted Rows",
+            3: "Hanging Knee/Leg Raises"
+        };
+
+        // Track Rest Timer state
+        let restTimerInterval = null;
+        let restSecondsLeft = 0;
+
+        // Active database simulator fallback if WASM fails
+        let simulatorMode = false;
+        let mockDb = { workouts: [], workout_logs: [] };
+
+        function setupSimulatorMode() {
+            simulatorMode = true;
+            // Load state from local storage to mock tables
+            const storage = JSON.parse(localStorage.getItem('calisthenics_5x5_db') || '{"workouts":[], "workout_logs":[]}');
+            mockDb = storage;
+            refreshAnalytics();
+        }
+
+        // Tab layout switcher
+        function switchTab(tabId) {
+            const panels = ['workout', 'history', 'console', 'guide'];
+            panels.forEach(p => {
+                document.getElementById(`panel-${p}`).classList.add('hidden');
+                
+                // Reset tab button style
+                const btn = document.getElementById(`tab-btn-${p}`);
+                btn.className = "flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-slate-300 font-semibold transition active:scale-95";
+            });
+
+            // Show active panel
+            document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+            
+            // Set active button style
+            const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+            activeBtn.className = "flex flex-col items-center justify-center py-1.5 text-emerald-400 font-semibold transition active:scale-95";
+
+            // Trigger analytics update when entering history
+            if (tabId === 'history' || tabId === 'console') {
+                refreshAnalytics();
+            }
+        }
+
+        // Rest timer controllers
+        function triggerRestTimer() {
+            clearInterval(restTimerInterval);
+            restSecondsLeft = 120; // 2 minutes rest default (customized 120s)
+            updateTimerDisplay();
+            
+            const timerContainer = document.getElementById('rest-timer');
+            timerContainer.classList.remove('hidden');
+
+            restTimerInterval = setInterval(() => {
+                restSecondsLeft--;
+                if (restSecondsLeft <= 0) {
+                    clearInterval(restTimerInterval);
+                    dismissTimer();
+                } else {
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const min = Math.floor(restSecondsLeft / 60).toString().padStart(2, '0');
+            const sec = (restSecondsLeft % 60).toString().padStart(2, '0');
+            document.getElementById('timer-countdown').innerText = `${min}:${sec}`;
+        }
+
+        function adjustTimer(sec) {
+            restSecondsLeft = Math.max(0, restSecondsLeft + sec);
+            updateTimerDisplay();
+        }
+
+        function dismissTimer() {
+            clearInterval(restTimerInterval);
+            document.getElementById('rest-timer').classList.add('hidden');
+        }
+
+        // Interactive toggle states for set logging circles
+        function toggleSet(exerciseId, setIndex) {
+            const currentReps = workoutState[exerciseId][setIndex];
+            let nextReps = 5; // Default starts high on click
+
+            if (currentReps === 5) nextReps = 4;
+            else if (currentReps === 4) nextReps = 3;
+            else if (currentReps === 3) nextReps = 2;
+            else if (currentReps === 2) nextReps = 1;
+            else if (currentReps === 1) nextReps = 0;
+            else if (currentReps === 0) nextReps = -1; // back to empty
+
+            workoutState[exerciseId][setIndex] = nextReps;
+            updateSetButtonUI(exerciseId, setIndex, nextReps);
+
+            // Trigger rest timer only if user has logged reps >= 0
+            if (nextReps >= 0) {
+                triggerRestTimer();
+            }
+        }
+
+        function updateSetButtonUI(exerciseId, setIndex, reps) {
+            const btn = document.getElementById(`set-${exerciseId}-${setIndex}`);
+            
+            // Reset state
+            btn.className = "tap-target w-11 h-11 rounded-full border-2 flex items-center justify-center font-mono font-bold text-base transition";
+            
+            if (reps === -1) {
+                btn.classList.add('border-slate-700', 'bg-slate-950', 'text-slate-400', 'hover:bg-slate-800/50');
+                btn.innerText = `S${setIndex + 1}`;
+            } else if (reps === 5) {
+                btn.classList.add('border-emerald-500', 'bg-emerald-500', 'text-slate-950');
+                btn.innerText = '5';
+            } else {
+                btn.classList.add('border-amber-500', 'bg-amber-500/10', 'text-amber-400');
+                btn.innerText = reps.toString();
+            }
+        }
+
+        // Progression modifications
+        function saveProgressionModifiers() {
+            const ex1 = document.getElementById('ex1-modifier').value;
+            const ex2 = document.getElementById('ex2-modifier').value;
+            const ex3 = document.getElementById('ex3-modifier').value;
+
+            const modifiers = { ex1, ex2, ex3 };
+            localStorage.setItem('climbing_calisthenics_modifiers', JSON.stringify(modifiers));
+        }
+
+        function loadProgressionModifiers() {
+            const modifiers = JSON.parse(localStorage.getItem('climbing_calisthenics_modifiers') || 'null');
+            if (modifiers) {
+                document.getElementById('ex1-modifier').value = modifiers.ex1 || "2cm forward lean";
+                document.getElementById('ex2-modifier').value = modifiers.ex2 || "Waist height bar";
+                document.getElementById('ex3-modifier').value = modifiers.ex3 || "Bent knees + 1s hold";
+            }
+        }
+
+        // Logging workout data into persistence models
+        function getRawTransactions() {
+            return JSON.parse(localStorage.getItem('calisthenics_5x5_txs') || '[]');
+        }
+
+        async function hydrateDatabase() {
+            if (simulatorMode || !window.__duckdb_conn) return;
+            const txs = getRawTransactions();
+            
+            // Clear prior records in DB session before rehydration to prevent doubling
+            await window.__duckdb_conn.query(`DELETE FROM workouts;`);
+            await window.__duckdb_conn.query(`DELETE FROM workout_logs;`);
+
+            for (const tx of txs) {
+                // Insert parent
+                await window.__duckdb_conn.query(`
+                    INSERT INTO workouts VALUES ('${tx.id}', '${tx.date}', '${tx.notes.replace(/'/g, "''")}');
+                `);
+                
+                // Insert logs
+                for (const log of tx.logs) {
+                    await window.__duckdb_conn.query(`
+                        INSERT INTO workout_logs VALUES (
+                            '${tx.id}', 
+                            '${log.exercise.replace(/'/g, "''")}', 
+                            ${log.set_index}, 
+                            ${log.reps}, 
+                            '${log.modifier.replace(/'/g, "''")}'
+                        );
+                    `);
+                }
+            }
+        }
+
+        async function logWorkout() {
+            // Validate that we have at least one set logged
+            let hasLogs = false;
+            const newLogs = [];
+            const timestamp = new Date().toISOString().split('T')[0];
+            const workoutId = 'w_' + Date.now();
+            const notes = document.getElementById('session-notes').value;
+
+            for (let exId = 1; exId <= 3; exId++) {
+                const modifier = document.getElementById(`ex${exId}-modifier`).value;
+                for (let setIdx = 0; setIdx < 5; setIdx++) {
+                    const reps = workoutState[exId][setIdx];
+                    if (reps >= 0) {
+                        hasLogs = true;
+                        newLogs.push({
+                            workout_id: workoutId,
+                            exercise: EX_NAMES[exId],
+                            set_index: setIdx,
+                            reps: reps,
+                            modifier: modifier
+                        });
+                    }
+                }
+            }
+
+            if (!hasLogs) {
+                showAlert('Empty Workout', 'Log at least one set before completing the session.');
+                return;
+            }
+
+            const transaction = {
+                id: workoutId,
+                date: timestamp,
+                notes: notes,
+                logs: newLogs
+            };
+
+            // Write to local persistence (the JSON source of truth)
+            const txs = getRawTransactions();
+            txs.push(transaction);
+            localStorage.setItem('calisthenics_5x5_txs', JSON.stringify(txs));
+
+            // Sync with DB
+            if (simulatorMode) {
+                mockDb.workouts.push({ id: workoutId, date: timestamp, notes: notes });
+                newLogs.forEach(l => mockDb.workout_logs.push(l));
+                localStorage.setItem('calisthenics_5x5_db', JSON.stringify(mockDb));
+            } else if (window.__duckdb_conn) {
+                await window.__duckdb_conn.query(`
+                    INSERT INTO workouts VALUES ('${workoutId}', '${timestamp}', '${notes.replace(/'/g, "''")}');
+                `);
+                for (const log of newLogs) {
+                    await window.__duckdb_conn.query(`
+                        INSERT INTO workout_logs VALUES (
+                            '${workoutId}', 
+                            '${log.exercise.replace(/'/g, "''")}', 
+                            ${log.set_index}, 
+                            ${log.reps}, 
+                            '${log.modifier.replace(/'/g, "''")}'
+                        );
+                    `);
+                }
+            }
+
+            // Reset current workout logging UI
+            for (let exId = 1; exId <= 3; exId++) {
+                workoutState[exId] = [-1, -1, -1, -1, -1];
+                for (let s = 0; s < 5; s++) {
+                    updateSetButtonUI(exId, s, -1);
+                }
+            }
+            document.getElementById('session-notes').value = '';
+            dismissTimer();
+
+            showAlert('Workout Saved!', 'Your 5x5 session has been permanently saved and parsed into the database engine.');
+            switchTab('history');
+        }
+
+        // Materializing history lists & analytics queries using DuckDB
+        async function refreshAnalytics() {
+            let workouts = [];
+            let logs = [];
+
+            if (simulatorMode) {
+                workouts = [...mockDb.workouts];
+                logs = [...mockDb.workout_logs];
+            } else if (window.__duckdb_conn) {
+                try {
+                    const resWorkouts = await window.__duckdb_conn.query(`SELECT * FROM workouts ORDER BY date DESC;`);
+                    const resLogs = await window.__duckdb_conn.query(`SELECT * FROM workout_logs;`);
+                    
+                    workouts = resWorkouts.toArray().map(r => Object.fromEntries(Object.entries(r)));
+                    logs = resLogs.toArray().map(r => Object.fromEntries(Object.entries(r)));
+                } catch (e) {
+                    console.error("Failed querying state: ", e);
+                }
+            }
+
+            // Update stats
+            document.getElementById('stat-total-workouts').innerText = workouts.length.toString();
+            document.getElementById('stat-total-reps').innerText = logs.reduce((acc, l) => acc + (l.reps || 0), 0).toString();
+            
+            const totalSets = logs.length;
+            const avgReps = totalSets > 0 ? (logs.reduce((acc, l) => acc + (l.reps || 0), 0) / totalSets).toFixed(1) : '0.0';
+            document.getElementById('stat-avg-reps').innerText = avgReps;
+
+            // Render live volume breakdown using SQL analytical grouping
+            const tbody = document.getElementById('tbl-analytics-body');
+            tbody.innerHTML = '';
+
+            if (workouts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-500">No session history logged yet. Complete a workout to see analysis.</td></tr>`;
+            } else {
+                let volumeData = [];
+                if (simulatorMode) {
+                    // Manual js aggregation for simulator mode
+                    const groups = {};
+                    logs.forEach(l => {
+                        const date = workouts.find(w => w.id === l.workout_id)?.date || 'Unknown';
+                        if (!groups[date]) groups[date] = { date, push: 0, pull: 0, core: 0 };
+                        if (l.exercise.includes("Pushups")) groups[date].push += (l.reps || 0);
+                        if (l.exercise.includes("Rows")) groups[date].pull += (l.reps || 0);
+                        if (l.exercise.includes("Raises")) groups[date].core += (l.reps || 0);
+                    });
+                    volumeData = Object.values(groups).sort((a, b) => b.date.localeCompare(a.date));
+                } else if (window.__duckdb_conn) {
+                    try {
+                        const query = `
+                            SELECT 
+                                w.date,
+                                SUM(CASE WHEN l.exercise LIKE '%Pushups%' THEN l.reps ELSE 0 END) as push_vol,
+                                SUM(CASE WHEN l.exercise LIKE '%Rows%' THEN l.reps ELSE 0 END) as pull_vol,
+                                SUM(CASE WHEN l.exercise LIKE '%Raises%' THEN l.reps ELSE 0 END) as core_vol
+                            FROM workouts w
+                            LEFT JOIN workout_logs l ON w.id = l.workout_id
+                            GROUP BY w.date
+                            ORDER BY w.date DESC
+                            LIMIT 10;
+                        `;
+                        const res = await window.__duckdb_conn.query(query);
+                        volumeData = res.toArray().map(r => ({
+                            date: r.date,
+                            push: r.push_vol,
+                            pull: r.pull_vol,
+                            core: r.core_vol
+                        }));
+                    } catch (e) {
+                        console.error("SQL aggregation failed: ", e);
+                    }
+                }
+
+                volumeData.forEach(row => {
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-slate-800 hover:bg-slate-900/40 transition";
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3 font-mono font-bold text-white">${row.date}</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-emerald-400">${row.push || 0} reps</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-emerald-400">${row.pull || 0} reps</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-emerald-400">${row.core || 0} reps</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Render complete list items
+            const container = document.getElementById('logs-container');
+            container.innerHTML = '';
+
+            workouts.forEach(w => {
+                const wl = logs.filter(log => log.workout_id === w.id);
+                
+                const card = document.createElement('div');
+                card.className = "bg-slate-900/60 border border-slate-800 rounded-lg p-3.5 space-y-3";
+                
+                let logDetailsHtml = '';
+                [1, 2, 3].forEach(exId => {
+                    const name = EX_NAMES[exId];
+                    const sets = wl.filter(log => log.exercise === name).sort((a, b) => a.set_index - b.set_index);
+                    if (sets.length > 0) {
+                        const repsStr = sets.map(s => s.reps).join(' · ');
+                        const modStr = sets[0]?.modifier || '';
+                        logDetailsHtml += `
+                            <div class="flex justify-between items-start text-xs border-b border-slate-800/50 pb-1.5 last:border-0 last:pb-0">
+                                <div class="space-y-0.5">
+                                    <span class="font-bold text-white block">${name}</span>
+                                    <span class="text-[10px] text-slate-500 font-mono">${modStr}</span>
+                                </div>
+                                <span class="font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-emerald-400 font-bold">${repsStr}</span>
+                            </div>
+                        `;
+                    }
+                });
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-300 font-mono flex items-center space-x-1.5">
+                            <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                            <span>${w.date}</span>
+                        </span>
+                        <button onclick="deleteWorkout('${w.id}')" class="text-slate-500 hover:text-rose-400 transition text-[11px] font-semibold">Delete</button>
+                    </div>
+                    ${w.notes ? `<p class="text-xs text-slate-400 bg-slate-950 p-2 rounded italic font-serif">"${w.notes}"</p>` : ''}
+                    <div class="space-y-2 bg-slate-950/40 p-2 rounded-lg border border-slate-800/40">
+                        ${logDetailsHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function deleteWorkout(workoutId) {
+            if (!confirm('Are you sure you want to delete this session? This will remove all analytical logs associated with it.')) return;
+
+            // Remove from local transactions
+            const txs = getRawTransactions();
+            const updated = txs.filter(t => t.id !== workoutId);
+            localStorage.setItem('calisthenics_5x5_txs', JSON.stringify(updated));
+
+            if (simulatorMode) {
+                mockDb.workouts = mockDb.workouts.filter(w => w.id !== workoutId);
+                mockDb.workout_logs = mockDb.workout_logs.filter(l => l.workout_id !== workoutId);
+                localStorage.setItem('calisthenics_5x5_db', JSON.stringify(mockDb));
+            } else if (window.__duckdb_conn) {
+                await window.__duckdb_conn.query(`DELETE FROM workouts WHERE id = '${workoutId}';`);
+                await window.__duckdb_conn.query(`DELETE FROM workout_logs WHERE workout_id = '${workoutId}';`);
+            }
+
+            refreshAnalytics();
+        }
+
+        // DB Clean slate
+        async function resetSchema() {
+            if (!confirm('This will wipe all local logs and restore schema parameters. Proceed?')) return;
+            localStorage.clear();
+            if (simulatorMode) {
+                mockDb = { workouts: [], workout_logs: [] };
+            } else if (window.__duckdb_conn) {
+                await window.__duckdb_conn.query(`DROP TABLE IF EXISTS workouts;`);
+                await window.__duckdb_conn.query(`DROP TABLE IF EXISTS workout_logs;`);
+                await window.createSchema();
+            }
+            refreshAnalytics();
+            showAlert('Schema Reset', 'All database tables truncated and schema restored cleanly.');
+        }
+
+        // Interactive SQL Console Editor controls
+        const TEMPLATES = {
+            volume: `SELECT 
+    date,
+    exercise_name,
+    SUM(reps) as total_reps,
+    AVG(reps) as average_reps
+FROM (
+    SELECT 
+        w.date,
+        l.exercise as exercise_name,
+        l.reps
+    FROM workouts w
+    JOIN workout_logs l ON w.id = l.workout_id
+)
+GROUP BY 1, 2
+ORDER BY 1 DESC;`,
+            avg_reps: `SELECT 
+    exercise,
+    AVG(reps) as avg_reps_per_set,
+    MAX(reps) as max_reps_in_set,
+    COUNT(*) as total_sets_logged
+FROM workout_logs
+GROUP BY 1;`,
+            raw_logs: `SELECT 
+    w.date, 
+    l.exercise, 
+    l.set_index + 1 as set_number, 
+    l.reps, 
+    l.modifier
+FROM workouts w
+JOIN workout_logs l ON w.id = l.workout_id
+ORDER BY w.date DESC, l.exercise, l.set_index;`
+        };
+
+        function applyTemplate() {
+            const select = document.getElementById('sql-templates');
+            const editor = document.getElementById('sql-editor');
+            if (select.value && TEMPLATES[select.value]) {
+                editor.value = TEMPLATES[select.value];
+            }
+        }
+
+        async function executeConsoleQuery() {
+            const sql = document.getElementById('sql-editor').value.trim();
+            const resultBox = document.getElementById('query-result-box');
+
+            if (!sql) {
+                resultBox.innerHTML = `<span class="text-rose-400 font-mono text-xs">Error: Query field is empty.</span>`;
+                return;
+            }
+
+            resultBox.innerHTML = `<p class="text-slate-400 text-xs font-mono animate-pulse">Running query on DuckDB...</p>`;
+
+            if (simulatorMode) {
+                resultBox.innerHTML = `<span class="text-amber-400 font-mono text-xs">Error: DuckDB Wasm not running. Simulator mode does not parse raw SQL strings locally. Initialize DuckDB to execute SQL queries.</span>`;
+                return;
+            }
+
+            try {
+                const res = await window.__duckdb_conn.query(sql);
+                const data = res.toArray().map(r => Object.fromEntries(Object.entries(r)));
+
+                if (data.length === 0) {
+                    resultBox.innerHTML = `<span class="text-emerald-400 font-mono text-xs">Query executed successfully. 0 rows returned.</span>`;
+                    return;
+                }
+
+                // Render tabular results beautifully
+                const headers = Object.keys(data[0]);
+                let tableHtml = `
+                    <table class="w-full text-left text-xs text-slate-300 font-mono">
+                        <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+                            <tr>
+                                ${headers.map(h => `<th class="py-1.5 px-2 font-bold">${h}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                data.forEach(row => {
+                    tableHtml += `<tr class="border-b border-slate-800/50 hover:bg-slate-850">`;
+                    headers.forEach(h => {
+                        let val = row[h];
+                        if (val === null || val === undefined) val = `<span class="text-slate-600">NULL</span>`;
+                        tableHtml += `<td class="py-1.5 px-2">${val}</td>`;
+                    });
+                    tableHtml += `</tr>`;
+                });
+
+                tableHtml += `</tbody></table>`;
+                resultBox.innerHTML = tableHtml;
+
+            } catch (err) {
+                resultBox.innerHTML = `
+                    <div class="text-rose-400 font-mono text-xs space-y-1">
+                        <strong class="block">SQL Parser Error:</strong>
+                        <p class="whitespace-pre-wrap">${err.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Custom modal controls (replaces browser blocks)
+        function showAlert(title, message) {
+            document.getElementById('alert-title').innerText = title;
+            document.getElementById('alert-message').innerText = message;
+            document.getElementById('alert-modal').classList.remove('hidden');
+        }
+
+        function closeAlert() {
+            document.getElementById('alert-modal').classList.add('hidden');
+        }
+
+        // Keyboard Shortcut triggers execution
+        document.getElementById('sql-editor').addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                executeConsoleQuery();
+            }
+        });
+
+        // Startup configurations
+        window.onload = () => {
+            loadProgressionModifiers();
+            // Prepopulate SQL editor
+            document.getElementById('sql-editor').value = TEMPLATES.volume;
+        };
+    </script>
+</body>
+</html>
